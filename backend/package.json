@@ -1,0 +1,26 @@
+{
+  "name": "ai-task-platform-backend",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "dev": "nodemon server.js",
+    "start": "node server.js",
+    "lint": "node --check server.js && node --check routes/auth.js && node --check routes/tasks.js && node --check models/Task.js && node --check models/User.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.1",
+    "cors": "^2.8.1",
+    "dotenv": "^16.4.1",
+    "express": "^4.21.1",
+    "express-rate-limit": "^7.0.1",
+    "helmet": "^8.0.1",
+    "jsonwebtoken": "^9.0.1",
+    "mongoose": "^8.5.0",
+    "redis": "^4.6.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  }
+}

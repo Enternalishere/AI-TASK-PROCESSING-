@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: ai-task-platform
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: docker.io/REPLACE_WITH_DOCKERHUB_USERNAME/ai-task-platform-worker:0.0.0
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: ai-task-platform-config
+            - secretRef:
+                name: ai-task-platform-secrets
+          readinessProbe:
+            exec:
+              command: ["python", "-c", "from pymongo import MongoClient; from redis import Redis; import os; MongoClient(os.environ['MONGO_URI'], serverSelectionTimeoutMS=2000).admin.command('ping'); Redis.from_url(os.environ['REDIS_URL']).ping()"]
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          livenessProbe:
+            exec:
+              command: ["python", "-c", "import os; os.kill(1, 0)"]
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

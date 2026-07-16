@@ -1,0 +1,56 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  lint-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Lint
+        run: |
+          npm --prefix frontend run lint
+          npm --prefix backend run lint
+          python -m py_compile worker/worker.py
+      - name: Validate worker dependencies
+        working-directory: worker
+        run: pip install -r requirements.txt
+      - name: Build Docker images
+        run: docker compose build backend frontend worker
+      - name: Login to Docker Hub
+        run: echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
+      - name: Tag and push images
+        run: |
+          docker tag qwert-backend:latest ${{ secrets.DOCKERHUB_USERNAME }}/ai-task-platform-backend:${{ github.sha }}
+          docker tag qwert-frontend:latest ${{ secrets.DOCKERHUB_USERNAME }}/ai-task-platform-frontend:${{ github.sha }}
+          docker tag qwert-worker:latest ${{ secrets.DOCKERHUB_USERNAME }}/ai-task-platform-worker:${{ github.sha }}
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/ai-task-platform-backend:${{ github.sha }}
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/ai-task-platform-frontend:${{ github.sha }}
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/ai-task-platform-worker:${{ github.sha }}
+      - name: Update GitOps image tags
+        run: |
+          sed -i "s#image: .*ai-task-platform-backend:.*#image: ${{ secrets.DOCKERHUB_USERNAME }}/ai-task-platform-backend:${{ github.sha }}#" infra/k8s/backend.yaml
+          sed -i "s#image: .*ai-task-platform-frontend:.*#image: ${{ secrets.DOCKERHUB_USERNAME }}/ai-task-platform-frontend:${{ github.sha }}#" infra/k8s/frontend.yaml
+          sed -i "s#image: .*ai-task-platform-worker:.*#image: ${{ secrets.DOCKERHUB_USERNAME }}/ai-task-platform-worker:${{ github.sha }}#" infra/k8s/worker.yaml
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add infra/k8s
+          git commit -m "chore(gitops): promote images for ${{ github.sha }}" || exit 0
+          git push
